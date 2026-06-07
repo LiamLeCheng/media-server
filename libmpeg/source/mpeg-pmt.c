@@ -155,6 +155,20 @@ static int pmt_write_descriptor(const struct pes_t* stream, uint8_t* data, int b
 		*p++ = OPUS_EXTENSION_DESCRIPTOR_TAG;
 		*p++ = stream->esinfo_len > 8 ? stream->esinfo[9] : 2 /*0xFF*/ ; // default 2-channels
 	}
+	else if (PSI_STREAM_PES_META == stream->codecid && bytes >= 15)
+	{
+		// ISO/IEC 13818-1 2.6.58 metadata_descriptor — Apple HLS timed ID3 convention.
+		// mpegts.js ts-demuxer parseMetadataDescriptor requires metadata_application_format_identifier
+		// == 'ID3 ' AND metadata_format_identifier == 'ID3 ' before it dispatches TIMED_ID3_METADATA_ARRIVED.
+		*p++ = 0x26;              // descriptor_tag
+		*p++ = 0x0D;              // descriptor_length = 13
+		*p++ = 0xFF; *p++ = 0xFF; // metadata_application_format = 0xFFFF (identifier follows)
+		memcpy(p, "ID3 ", 4); p += 4; // metadata_application_format_identifier
+		*p++ = 0xFF;              // metadata_format = 0xFF (identifier follows)
+		memcpy(p, "ID3 ", 4); p += 4; // metadata_format_identifier
+		*p++ = 0x00;              // metadata_service_id
+		*p++ = 0x0F;              // decoder_config_flags(3)=000 + DSM-CC_flag(1)=0 + reserved(4)=1111
+	}
 
 	return (int)(p - data);
 }
